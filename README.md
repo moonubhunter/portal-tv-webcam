@@ -15,6 +15,7 @@ There are two ways to do this:
 - **Easiest method:** install the **IP Webcam** app on the Portal TV, add it to OBS, and turn on OBS Virtual Camera. About 30 minutes, no coding.
 - **Best method:** install the small **PortalCam** app from this project. It starts automatically, has no ads, and is built specifically for this setup. **You can download a prebuilt copy** (see [Releases](../../releases/latest)) — no coding required.
 - **Best connection:** use **USB**. It's faster, more stable, and avoids Wi-Fi problems.
+- **Optional face tracking:** run the included PC relay to keep the largest visible face framed with a smooth digital crop. It uses OpenCV locally and does not require an RTX card.
 - **Optional improvement:** if you have an **NVIDIA RTX** graphics card, OBS filters can clean up and upscale the video from 720p to a better-looking 1080p feed.
 
 ## Important Limits
@@ -22,6 +23,8 @@ There are two ways to do this:
 Before you start, a few things to understand:
 
 **The video is limited to 720p.** The camera hardware can do more, but normal apps can only access a 720p version of the feed — the higher-quality path appears reserved for Meta's own software. Even if an app asks for 1080p, the Portal still returns 720p.
+
+**Face tracking is a digital crop on the PC.** It cannot move the Portal camera or access Meta's built-in Smart Camera tracking. Zooming in reduces effective detail, and face detection can miss profiles, small faces, or poor lighting.
 
 **The built-in microphone doesn't work for this.** The Portal's mic array is locked behind a Meta-only permission, so apps you install yourself receive silence. **Use a separate mic** (USB or Bluetooth).
 
@@ -130,6 +133,20 @@ Now open Zoom / Meet / Teams / Discord and choose **OBS Virtual Camera**. If it 
 
 > **Tip:** for everyday use, just double-click **`scripts/Start-Portal-Cam.cmd`** — it arms the USB tunnel, makes sure the camera app is running, and launches OBS, all in the right order.
 
+### Optional: local face tracking
+
+After the USB tunnel is running, install the PC tracking dependency once. Use Python 3.10 or newer and run these commands from the repository root:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r scripts\requirements-tracking.txt
+.\.venv\Scripts\python.exe scripts\face_tracking.py
+```
+
+Keep that terminal open while using the camera. The tracker reads `http://127.0.0.1:8088/shot.jpg`, detects the largest frontal face, and serves a reframed feed at `http://127.0.0.1:8089/shot.jpg`. It binds only to the PC's loopback interface. In OBS, set your Browser source's local file to **`scripts/portalcam-tracked.html`** instead of `portalcam.html`, then start the OBS Virtual Camera. The original file restores the untracked view. Press Ctrl+C in the tracking terminal to stop it.
+
+The crop eases toward a detected face and returns to the full frame after about three seconds without one. If you want less zoom, pass `--max-zoom 1.3`; `--max-zoom 1` disables zoom. With multiple people, the largest face is selected. The tracker uses OpenCV's bundled Haar cascade, so it runs without a model download or cloud service. It is face detection and digital reframing, not the Portal's hardware Smart Camera feature. Check `http://127.0.0.1:8089/shot.jpg` in a browser before switching OBS; a 503 response means the source stream is not ready.
+
 ## Step 5: Improve the Video with NVIDIA RTX (optional)
 
 If you have an NVIDIA RTX card, you can clean up and upscale the 720p feed in OBS. Install the [OBS RTX Super Resolution plugin](https://github.com/Bemjo/OBS-RTX-SuperResolution) (it needs the NVIDIA Video Effects runtime, which comes with NVIDIA Broadcast). Then add these filters to the camera source, **in this order**:
@@ -144,6 +161,7 @@ Artefact Reduction removes compression blocks *before* the image is upscaled, wh
 - **`start-portal-cam.ps1`** — starts the whole setup in the right order (USB tunnel → camera app → OBS + virtual camera). Edit the CONFIG block at the top to point at your `adb` and OBS locations.
 - **`Start-Portal-Cam.cmd`** — a double-click launcher for the PowerShell script.
 - **`portalcam.html`** — the browser page OBS uses to display the camera feed.
+- **`face_tracking.py`**, **`requirements-tracking.txt`**, and **`portalcam-tracked.html`** — optional local face detection, digital reframing, and OBS Browser source.
 - **`Register-OBS-VirtualCam.cmd`** — repairs/re-registers the OBS Virtual Camera if it disappears or stops working (run as administrator).
 
 ## Troubleshooting
@@ -158,13 +176,16 @@ Artefact Reduction removes compression blocks *before* the image is upscaled, wh
 
 **OBS preview is blank** → the USB tunnel probably isn't running. Run **`start-portal-cam.ps1`** (it arms the tunnel first). Opening OBS by itself doesn't start the tunnel.
 
+**Tracked preview is blank** → keep `face_tracking.py` running in a terminal and check its output. The tracker needs the USB tunnel and PortalCam's `/shot.jpg` feed. Switch back to `portalcam.html` to isolate a tracking issue.
+
 ## How the Setup Works
 
 ```text
 Portal TV camera
   → PortalCam (turns the camera into a local video stream)
   → USB tunnel using ADB
-  → OBS Browser Source
+  → optional PC face tracking relay
+  → OBS Browser Source (direct or tracked)
   → optional NVIDIA cleanup/upscale
   → OBS Virtual Camera
   → Zoom / Meet / Teams / Discord
