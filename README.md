@@ -37,8 +37,9 @@ Before you start, a few things to understand:
 - A Meta Portal TV with **ADB/developer access** enabled
 - A Windows 10 or 11 PC
 - [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (includes `adb`)
-- [Zadig](https://zadig.akeo.ie/) (used once, to set up the USB driver)
+- [Zadig](https://zadig.akeo.ie/) only if Windows does not install an ADB driver
 - [OBS Studio](https://obsproject.com/) 28 or newer
+- Python 3 (to serve the OBS preview page on the PC)
 - *Optional:* an NVIDIA RTX GPU + [NVIDIA Broadcast](https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-app/) for AI video cleanup
 
 > **Note on running `adb`:** `adb` isn't a built-in Windows command. Run the commands below from inside the `platform-tools` folder, or [add that folder to your PATH](https://www.java.com/en/download/help/path.html) so `adb` works from anywhere.
@@ -47,7 +48,7 @@ Before you start, a few things to understand:
 
 On the Portal TV, go to **Settings → Debug → ADB Enabled** (you may need to enter a PIN). Then connect the Portal to your PC with a USB-C cable.
 
-Windows may show the Portal in Device Manager **without a working driver** — this is expected. To fix it, use **Zadig**:
+First run `adb devices`. If it shows the Portal as `device`, the Windows driver is already working; skip Zadig. If Windows shows the Portal without a working ADB driver, use **Zadig**:
 
 1. Open Zadig.
 2. **Options → ✓ List All Devices.**
@@ -123,11 +124,12 @@ Your PC can now see the video at `http://127.0.0.1:8088/video`. Using USB avoids
 In OBS:
 
 1. Add a **Browser** source.
-2. Check **Local file** and select **`scripts/portalcam.html`**.
-3. Right-click the source → **Transform → Fit to Screen.**
-4. Click **Start Virtual Camera.**
+2. With Python 3 installed, run `py -3 -m http.server 8090 --bind 127.0.0.1 --directory scripts` from the repository root. Keep that terminal open. The double-click launcher starts this server for you.
+3. Leave **Local file** unchecked and set the URL to **`http://127.0.0.1:8090/portalcam.html`**. Set width to 1280 and height to 720.
+4. Right-click the source → **Transform → Fit to Screen.**
+5. Click **Start Virtual Camera.**
 
-That HTML page rapidly grabs still JPEG frames from the Portal and displays them in OBS — which is far more reliable than asking OBS to play the MJPEG video stream directly. (If your tunnel uses a port other than `8088`, edit the URL inside `portalcam.html`.)
+That HTML page rapidly grabs still JPEG frames from the Portal and displays them in OBS. OBS blocks loopback image requests from a **Local file** source, so load the page through the PC-only HTTP server. (If your tunnel uses a port other than `8088`, edit the URL inside `portalcam.html`.)
 
 Now open Zoom / Meet / Teams / Discord and choose **OBS Virtual Camera**. If it doesn't appear, **restart that app or browser** — many apps only check for cameras when they first open.
 
@@ -143,7 +145,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe scripts\face_tracking.py
 ```
 
-Keep that terminal open while using the camera. The tracker reads `http://127.0.0.1:8088/shot.jpg`, detects the largest frontal face, and serves a reframed feed at `http://127.0.0.1:8089/shot.jpg`. It binds only to the PC's loopback interface. In OBS, set your Browser source's local file to **`scripts/portalcam-tracked.html`** instead of `portalcam.html`, then start the OBS Virtual Camera. The original file restores the untracked view. Press Ctrl+C in the tracking terminal to stop it.
+Keep that terminal open while using the camera. The tracker reads `http://127.0.0.1:8088/shot.jpg`, detects the largest frontal face, and serves a reframed feed at `http://127.0.0.1:8089/shot.jpg`. It binds only to the PC's loopback interface. In OBS, set the Browser source URL to **`http://127.0.0.1:8090/portalcam-tracked.html`**, then start the OBS Virtual Camera. The original URL restores the untracked view. Press Ctrl+C in the tracking terminal to stop it.
 
 The crop eases toward a detected face and returns to the full frame after about three seconds without one. If you want less zoom, pass `--max-zoom 1.3`; `--max-zoom 1` disables zoom. With multiple people, the largest face is selected. The tracker uses OpenCV's bundled Haar cascade, so it runs without a model download or cloud service. It is face detection and digital reframing, not the Portal's hardware Smart Camera feature. Check `http://127.0.0.1:8089/shot.jpg` in a browser before switching OBS; a 503 response means the source stream is not ready.
 
@@ -174,7 +176,7 @@ Artefact Reduction removes compression blocks *before* the image is upscaled, wh
 
 **OBS says "Failed to start virtual camera"** → the virtual camera got stuck, often after force-closing OBS while it was running. Run **`Register-OBS-VirtualCam.cmd`** as administrator; if that doesn't help, reboot. Avoid force-killing OBS while the virtual camera is active.
 
-**OBS preview is blank** → the USB tunnel probably isn't running. Run **`start-portal-cam.ps1`** (it arms the tunnel first). Opening OBS by itself doesn't start the tunnel.
+**OBS preview is blank** → first check `http://127.0.0.1:8088/shot.jpg`. If it loads, set the Browser source to URL mode with `http://127.0.0.1:8090/portalcam.html` and run the local HTTP server above. If it does not load, run **`start-portal-cam.ps1`** to arm the USB tunnel.
 
 **Tracked preview is blank** → keep `face_tracking.py` running in a terminal and check its output. The tracker needs the USB tunnel and PortalCam's `/shot.jpg` feed. Switch back to `portalcam.html` to isolate a tracking issue.
 
