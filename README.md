@@ -158,7 +158,7 @@ Artefact Reduction removes compression blocks *before* the image is upscaled, wh
 
 ## Included Scripts (`scripts/`)
 
-- **`start-portal-cam.ps1`** — starts the whole setup in the right order (USB tunnel → camera app → OBS + virtual camera). Edit the CONFIG block at the top to point at your `adb` and OBS locations.
+- **`start-portal-cam.ps1`** — starts the whole setup in the right order (USB tunnel → camera app → OBS + virtual camera). It finds `adb` on PATH or in a winget platform-tools install. Edit the CONFIG block if you installed tools elsewhere.
 - **`Start-Portal-Cam.cmd`** — a double-click launcher for the PowerShell script.
 - **`portalcam.html`** — the browser page OBS uses to display the camera feed.
 - **`face_tracking.py`**, **`requirements-tracking.txt`**, and **`portalcam-tracked.html`** — optional local face detection, digital reframing, and OBS Browser source.
