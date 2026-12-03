@@ -4,6 +4,8 @@ build/
 .idea/
 *.iml
 local.properties
+.venv/
+__pycache__/
 
 # Binaries we don't redistribute
 *.apk

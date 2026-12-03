@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 100%; height: 100%; }
+  img { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+</style>
+</head>
+<body>
+  <img id="v" alt="Tracked PortalCam feed">
+  <script>
+    const v = document.getElementById('v');
+    const base = 'http://127.0.0.1:8089/shot.jpg';
+    function next() { v.src = base + '?t=' + performance.now(); }
+    v.onload = next;
+    v.onerror = () => setTimeout(next, 500);
+    next();
+  </script>
+</body>
+</html>
